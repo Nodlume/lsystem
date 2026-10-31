@@ -1,0 +1,60 @@
+{
+  "name": "@quokkaquery/lsystem",
+  "version": "0.1.0",
+  "description": "Generic L-system library — parametric, stochastic and context-sensitive rewriting with a text grammar, expression evaluator and 2D/3D turtle interpreter",
+  "keywords": [
+    "l-system",
+    "lsystem",
+    "lindenmayer",
+    "turtle-graphics",
+    "procedural-generation",
+    "fractal",
+    "plants",
+    "typescript"
+  ],
+  "homepage": "https://quokkaquery.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nodlume/lsystem.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Nodlume/lsystem/issues"
+  },
+  "author": {
+    "name": "QuokkaQuery",
+    "url": "https://quokkaquery.com"
+  },
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "API.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
