@@ -1,4 +1,5 @@
-import type { Env } from './types.js';
+/** Variable bindings available to conditions and successor expressions. */
+export type Env = Readonly<Record<string, number>>;
 
 /** A compiled arithmetic/boolean expression. Booleans are 1 / 0. */
 export type CompiledExpr = (env: Env) => number;
@@ -39,16 +40,19 @@ type Token =
 
 const OPS = ['<=', '>=', '==', '!=', '&&', '||', '+', '-', '*', '/', '%', '^', '(', ')', ',', '<', '>', '!', '='];
 
+const END: Token = { type: 'end' };
+
 function tokenize(src: string): Token[] {
   const out: Token[] = [];
   let i = 0;
   while (i < src.length) {
-    const c = src[i];
+    const c = src[i]!;
+    const next = src[i + 1] ?? '';
     if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
       i++;
       continue;
     }
-    if ((c >= '0' && c <= '9') || (c === '.' && src[i + 1] >= '0' && src[i + 1] <= '9')) {
+    if ((c >= '0' && c <= '9') || (c === '.' && next >= '0' && next <= '9')) {
       const m = /^\d*\.?\d+(?:[eE][+-]?\d+)?|^\d+\.?(?:[eE][+-]?\d+)?/.exec(src.slice(i));
       if (!m) throw new SyntaxError(`bad number at ${i} in "${src}"`);
       out.push({ type: 'num', value: Number(m[0]) });
@@ -79,8 +83,11 @@ function tokenize(src: string): Token[] {
 export function compileExpr(src: string): CompiledExpr {
   const tokens = tokenize(src);
   let pos = 0;
-  const peek = () => tokens[pos];
-  const isOp = (v: string) => tokens[pos].type === 'op' && (tokens[pos] as { value: string }).value === v;
+  const peek = (): Token => tokens[pos] ?? END;
+  const isOp = (v: string) => {
+    const t = peek();
+    return t.type === 'op' && t.value === v;
+  };
   const take = (v: string) => {
     if (!isOp(v)) throw new SyntaxError(`expected "${v}" in "${src}"`);
     pos++;
@@ -210,17 +217,15 @@ export function compileExpr(src: string): CompiledExpr {
           }
         }
         take(')');
-        const fn = FUNCTIONS[name];
+        const fn = Object.hasOwn(FUNCTIONS, name) ? FUNCTIONS[name] : undefined;
         if (!fn) throw new SyntaxError(`unknown function "${name}" in "${src}"`);
         return (e) => fn(...args.map((a) => a(e)));
       }
-      if (name in CONSTANTS) {
-        const v = CONSTANTS[name];
-        return () => v;
-      }
+      const constant = Object.hasOwn(CONSTANTS, name) ? CONSTANTS[name] : undefined;
+      if (constant !== undefined) return () => constant;
       return (e) => {
-        const v = e[name];
-        if (v === undefined) throw new ReferenceError(`unknown variable "${name}" in "${src}"`);
+        const v = Object.hasOwn(e, name) ? e[name] : undefined;
+        if (typeof v !== 'number') throw new ReferenceError(`unknown variable "${name}" in "${src}"`);
         return v;
       };
     }

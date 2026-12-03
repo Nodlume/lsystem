@@ -1,9 +1,10 @@
 {
   "name": "@quokkaquery/lsystem",
   "version": "0.1.0",
-  "description": "Generic L-system library — parametric, stochastic and context-sensitive rewriting with a text grammar, expression evaluator and 2D/3D turtle interpreter",
+  "description": "Generic, type-safe L-system library for TypeScript built around composable custom primitives rather than text parsing",
   "keywords": [
     "l-system",
+    "abop",
     "lsystem",
     "lindenmayer",
     "turtle-graphics",
@@ -34,6 +35,12 @@
       "import": "./dist/index.js",
       "require": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./text": {
+      "types": "./dist/text/index.d.ts",
+      "import": "./dist/text/index.js",
+      "require": "./dist/text/index.js",
+      "default": "./dist/text/index.js"
     }
   },
   "files": [
@@ -48,9 +55,9 @@
   },
   "scripts": {
     "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {
