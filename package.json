@@ -1,6 +1,6 @@
 {
   "name": "@quokkaquery/lsystem",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Generic, type-safe L-system library for TypeScript built around composable custom primitives rather than text parsing",
   "keywords": [
     "l-system",
