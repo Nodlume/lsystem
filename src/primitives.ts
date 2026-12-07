@@ -1,11 +1,23 @@
+/**
+ * @module
+ * Building blocks for L-system words and rule patterns: user-defined module
+ * primitives, the structural nodes (branch, polygon, cut), the pattern
+ * combinators used for predecessors and context (`where`, `anyOf`, `not`, `any`,
+ * `byKind`, `inBranch`), and the right-context axis matcher with a bounded
+ * backtracking budget.
+ */
+
 /** Internal brand symbols (never placed on Word/Module data so words remain pure JSON). */
 export const PRIMITIVE_SYM: unique symbol = Symbol.for('@quokkaquery/lsystem/primitive');
+/** Brand marking an object as a compiled `Pattern`; `isPattern` checks for this key. */
 export const PATTERN_SYM: unique symbol = Symbol.for('@quokkaquery/lsystem/pattern');
 const MATCH_ALL_SYM: unique symbol = Symbol.for('@quokkaquery/lsystem/patternMatchAll');
 
 /** Reserved `kind` discriminants for structural L-system nodes. */
 export const BRANCH_KIND = '$branch' as const;
+/** Reserved `kind` of `PolygonNode`; `primitive` and `byKind` reject it as a user kind. */
 export const POLYGON_KIND = '$polygon' as const;
+/** Reserved `kind` of the `Cut` marker; `primitive` and `byKind` reject it as a user kind. */
 export const CUT_KIND = '$cut' as const;
 
 const RESERVED_KINDS = new Set<string>([BRANCH_KIND, POLYGON_KIND, CUT_KIND]);
@@ -192,6 +204,7 @@ export function cut(): CutNode {
   return Cut;
 }
 
+/** True for any non-null object (arrays, `Date`, `Map`, etc. included); functions return false. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -243,6 +256,7 @@ export interface BacktrackBudget {
   readonly maxSteps: number;
 }
 
+/** Step limit used when `where` or `visitAxisRight` creates its own `BacktrackBudget`. */
 export const DEFAULT_MAX_BACKTRACK_STEPS = 10_000;
 
 /** Helpers supplied during context matching (needed by `inBranch(...)`). */
@@ -250,6 +264,7 @@ export interface PatternMatchHelpers {
   readonly isVisible: (node: unknown) => boolean;
 }
 
+/** Outcome of `Pattern.match`: the bound value on success, no payload on failure. */
 export type PatternMatchResult<Out> =
   | { readonly ok: true; readonly value: Out }
   | { readonly ok: false };
@@ -321,6 +336,7 @@ export type AlphabetOfTuple<Ps extends readonly unknown[]> = Ps extends readonly
   ? never
   : AlphabetOfPattern<Ps[number]>;
 
+/** True if `value` carries the `PATTERN_SYM` brand, i.e. is already a compiled `Pattern`. */
 export function isPattern(value: unknown): value is Pattern<unknown, unknown> {
   return isRecord(value) && PATTERN_SYM in value;
 }

@@ -1,3 +1,9 @@
+/**
+ * L-system rewriting productions: the concise `rule(...)` helper, the fluent `on(...)` /
+ * `RuleBuilder` API for context-sensitive, guarded, prioritized and stochastic rules, and
+ * the left-context matcher that compiled productions use (with `visitAxisRight` from
+ * `./primitives.js`) to test a predecessor at a position in the axis.
+ */
 import {
   DEFAULT_MAX_BACKTRACK_STEPS,
   isBranch,

@@ -1,3 +1,8 @@
+/**
+ * Turtle graphics for L-system words: built-in typed turtle primitives, a 3D/2D `Turtle`
+ * interpreter that turns a word into line segments and filled polygons (with optional tropism),
+ * and a dependency-free SVG renderer for the resulting geometry.
+ */
 import {
   isBranch,
   isCut,
@@ -141,12 +146,17 @@ export const TURTLE_IGNORE: readonly AnyPrimitive[] = Object.freeze([
 // 3D / 2D Geometry & Turtle State Types
 // ---------------------------------------------------------------------------
 
+/** Immutable 3D point or direction. Vectors built by the turtle normalize `-0` to `0`. */
 export interface Vec3 {
   readonly x: number;
   readonly y: number;
   readonly z: number;
 }
 
+/**
+ * One drawn line emitted by `Turtle.forward()`. `width` and `color` are the turtle state at the
+ * time it was drawn; `depth` is the branch nesting depth (incremented by `push()` and `branch(...)`).
+ */
 export interface Segment {
   readonly from: Vec3;
   readonly to: Vec3;
@@ -155,17 +165,26 @@ export interface Segment {
   readonly depth: number;
 }
 
+/**
+ * Filled polygon emitted when a polygon scope closes with at least 3 vertices. A closing vertex
+ * that duplicates the first one is dropped. `color` and `depth` are captured when the polygon begins.
+ */
 export interface Polygon {
   readonly points: readonly Vec3[];
   readonly color: number;
   readonly depth: number;
 }
 
+/** Axis-aligned bounding box given by its minimum and maximum corners. */
 export interface Bounds {
   readonly min: Vec3;
   readonly max: Vec3;
 }
 
+/**
+ * Mutable turtle state. `heading`, `left` and `up` form the orientation frame (re-orthonormalized
+ * after each rotation); `depth` counts branch nesting and is copied onto emitted geometry.
+ */
 export interface TurtleState {
   position: Vec3;
   heading: Vec3;
@@ -184,14 +203,26 @@ export interface TropismConfig {
   readonly susceptibility: number;
 }
 
+/** Custom interpretation of one module; mutates `turtle` directly in place of the built-in behaviour. */
 export type TurtleHandler<M> = (turtle: Turtle, module: M) => void;
 
+/**
+ * Optional handlers keyed by the `kind` of each leaf module type, with the module argument narrowed
+ * to that kind. In `interpretTurtle`, a handler takes precedence over `draw`/`move` and built-in primitives.
+ */
 export type TurtleHandlerMap<Leaf> = {
   readonly [K in Extract<Leaf, { readonly kind: string }>['kind']]?:
     | TurtleHandler<Extract<Leaf, { readonly kind: K }>>
     | undefined;
 };
 
+/**
+ * Configuration for `Turtle` and `interpretTurtle`. The `Turtle` constructor throws `RangeError` when
+ * `angle`, `step`, `color` or the `position` components are not finite, when `width` or `widthFactor`
+ * is negative or not finite, or when `heading`, `up`, `sky` or a non-zero tropism's `vector` is zero
+ * or non-finite. If `heading` and `up` are parallel, a fallback up axis is chosen to build the frame.
+ * `interpretTurtle` dispatches each module to `handlers` first, then `draw`, then `move`, then built-ins.
+ */
 export interface TurtleOptions<Leaf = unknown> {
   /** Default turn/pitch/roll angle in degrees. Default `90`. */
   readonly angle?: number | undefined;
@@ -221,6 +252,10 @@ export interface TurtleOptions<Leaf = unknown> {
   readonly handlers?: TurtleHandlerMap<Leaf> | undefined;
 }
 
+/**
+ * Output of `interpretTurtle`. `segments`, `polygons` and `state` are the interpreting turtle's own
+ * objects, not copies; `state` is the turtle state after the last module.
+ */
 export interface TurtleResult {
   readonly segments: readonly Segment[];
   readonly polygons: readonly Polygon[];
@@ -865,6 +900,10 @@ export function interpretTurtle<Node, Leaf = ExtractLeaf<Node>>(
 // Zero-dependency SVG projection & rendering (`toSvg`)
 // ---------------------------------------------------------------------------
 
+/**
+ * Options for `toSvg`. `toSvg` throws `RangeError` when `width` or `height` is not a positive finite
+ * number, when `padding` or `widthScale` is negative or not finite, or when `yaw` or `pitch` is not finite.
+ */
 export interface SvgRenderOptions {
   /** Viewport width in px. Default `512`. */
   readonly width?: number | undefined;

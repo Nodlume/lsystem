@@ -1,3 +1,7 @@
+/**
+ * Turtle interpretation for text-notation words: binds single-character symbols to turtle
+ * actions and adapts parsed text settings into turtle defaults.
+ */
 import { interpretTurtle, type Turtle, type TurtleOptions, type TurtleResult } from '../turtle.js';
 import { isTextModule, type TextModule, type TextNode } from './word.js';
 
@@ -26,6 +30,7 @@ export type TextCommand = TextCommandName | ((turtle: Turtle, module: TextModule
 /**
  * Standard symbol bindings (ABOP conventions). A first parameter, when present, overrides the
  * default distance or angle; for `!` `#` `'` `"` it sets the width or color outright.
+ * `|`, `$` and `.` ignore parameters.
  */
 export const TEXT_COMMANDS: Readonly<Record<string, TextCommandName>> = Object.freeze({
   F: 'forward',
@@ -101,6 +106,10 @@ function run(command: TextCommandName, turtle: Turtle, m: TextModule): void {
   }
 }
 
+/**
+ * Options for `interpretText`: the generic turtle options without `handlers`, `draw` and `move`,
+ * plus `commands`. `interpretText` builds `handlers` itself from the symbol bindings.
+ */
 export interface TextTurtleOptions extends Omit<TurtleOptions<TextNode>, 'handlers' | 'draw' | 'move'> {
   /** Symbol → command, merged over `TEXT_COMMANDS`. Map a symbol to `'ignore'` to silence it. */
   readonly commands?: Readonly<Record<string, TextCommand>> | undefined;

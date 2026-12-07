@@ -1,3 +1,11 @@
+/**
+ * Barrel for the text-notation layer of the L-system library. It re-exports
+ * four submodules: expression compiling and evaluation (`expr`), word
+ * tokenizing, parsing and formatting (`word`), parsing of whole L-system
+ * definitions and rules (`parse`), and turtle interpretation of text words
+ * (`turtle`). This file defines nothing itself; each symbol is documented
+ * where it is declared.
+ */
 export { compileExpr, evalExpr, type CompiledExpr, type Env } from './expr.js';
 
 export {

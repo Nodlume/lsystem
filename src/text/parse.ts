@@ -1,3 +1,8 @@
+/**
+ * Text front end for L-systems: turns classic rule syntax (`A(x) : x > 0 -> A(x-1)F`, with
+ * optional `<`/`>` context and `: weight`) and whole multi-line definitions into
+ * `Production`s and an `LSystem` built with `defineSystem`.
+ */
 import { byKind, inBranch, where } from '../primitives.js';
 import { on, type Production } from '../rules.js';
 import { defineSystem, type ConflictResolution, type LSystem } from '../system.js';
@@ -179,6 +184,7 @@ export interface TextLSystem {
   readonly settings: Readonly<Record<string, string>>;
 }
 
+/** Options for `parseLSystem`. */
 export interface ParseLSystemOptions {
   /** Passed to `defineSystem`. Default `'specificity'`. */
   readonly resolution?: ConflictResolution | undefined;

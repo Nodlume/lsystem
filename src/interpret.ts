@@ -1,3 +1,10 @@
+/**
+ * Domain-agnostic consumers of a generated L-system word: traversal
+ * (`walkWord`), summaries (`flattenWord`, `countByKind`, `measureWord`),
+ * a diagnostic printer (`formatWord`), and a branch-scoped state interpreter
+ * (`interpretState`). All traversals use explicit stacks rather than
+ * recursion, so deeply nested words do not grow the call stack.
+ */
 import {
   isBranch,
   isCut,
@@ -138,10 +145,18 @@ export function measureWord(word: readonly unknown[]): WordMetrics {
   return { modules, branches, polygons, cuts, maxDepth };
 }
 
+/**
+ * Options for `formatWord`. Branches render as `[...]`, polygons as `{...}`,
+ * and cuts as `%`; only leaf rendering and the token separator are configurable.
+ */
 export interface FormatWordOptions<Leaf> {
   /** Delimiter between adjacent formatted tokens on the same axis. Default `' '`. */
   readonly separator?: string | undefined;
-  /** Custom leaf module formatter. */
+  /**
+   * Custom leaf module formatter. The default renders `kind`-tagged records as
+   * `kind`, `kind(value)`, or `kind(a=1, b=2)` (omitting `undefined` fields),
+   * rounds non-integer numbers to 6 decimals, and quotes strings.
+   */
   readonly formatModule?: ((module: Leaf) => string) | undefined;
 }
 
@@ -233,26 +248,43 @@ export function formatWord<Node>(
 // Generic stack-based state interpreter (music, layout, scene graphs, ASTs…)
 // ---------------------------------------------------------------------------
 
+/**
+ * Live context passed to every `interpretState` handler and hook. The same
+ * object is reused for the whole run; `state` is reassigned as branches are
+ * entered and exited, so handlers should read it from `ctx` rather than cache it.
+ */
 export interface StateInterpreterContext<State, Out> {
   /** Mutable state for the active branch frame (automatically saved/restored across `branch(...)`). */
   state: State;
-  /** Current branch nesting depth (`0` at root). */
+  /** Current branch nesting depth (`0` at root); also incremented by unmatched `pushState()` calls. */
   readonly depth: number;
   /** Current polygon nesting depth (`0` outside `polygon(...)`). */
   readonly polygonDepth: number;
   /** Emit a domain output item (MIDI event, mesh command, room placement, etc.). */
   emit(item: Out): void;
-  /** Manually push a cloned state onto the interpreter stack. */
+  /**
+   * Manually save a clone of the current state and depth, then increment `depth`.
+   * The manual stack is scoped to the enclosing branch: it starts empty on branch
+   * entry and is discarded on branch exit.
+   */
   pushState(): void;
-  /** Manually pop and restore the previous state from the interpreter stack. */
+  /**
+   * Restore the state and depth saved by the most recent `pushState()` in this branch.
+   * Throws `RangeError` when this branch's manual stack is empty.
+   */
   popState(): void;
 }
 
+/** Callback invoked for a leaf module during `interpretState`. */
 export type StateHandler<M, State, Out> = (
   module: M,
   ctx: StateInterpreterContext<State, Out>,
 ) => void;
 
+/**
+ * Optional handler per `kind` string found among the `Leaf` union members that
+ * carry a string `kind`; each handler receives `module` narrowed to that member.
+ */
 export type KindHandlerMap<Leaf, State, Out> = {
   readonly [K in Extract<Leaf, { readonly kind: string }>['kind']]?:
     | StateHandler<Extract<Leaf, { readonly kind: K }>, State, Out>
@@ -355,31 +387,50 @@ function defaultCloneValue<T>(value: T): T {
   return cloneInner(value, new WeakMap<object, unknown>());
 }
 
+/** Configuration for `interpretState`. */
 export interface StateInterpreterConfig<Leaf, State, Out = unknown> {
   /** Initial interpreter state (cloned before execution so the passed object is not mutated). */
   readonly initialState: State;
-  /** Optional typed seed output array (e.g. `[] as MidiEvent[]`) to infer `Out` without manual generics. */
+  /**
+   * Optional typed seed output array (e.g. `[] as MidiEvent[]`) to infer `Out` without manual generics.
+   * Its items are copied to the front of the result's `outputs`; the array itself is not mutated.
+   */
   readonly outputs?: readonly Out[] | undefined;
-  /** Custom state cloner used when entering `branch(...)`. Defaults to recursive structural clone. */
+  /**
+   * Custom state cloner used for the initial state, on entering `branch(...)`, and by `pushState()`.
+   * Defaults to a recursive structural clone that preserves prototypes and cycles and copies
+   * Date, RegExp, ArrayBuffer/views, Map, and Set; class instances keep only own enumerable keys.
+   */
   readonly cloneState?: ((state: NoInfer<State>) => NoInfer<State>) | undefined;
   /** Per-primitive `kind` handlers with automatic TypeScript narrowing of `module`. */
   readonly handlers: KindHandlerMap<Leaf, NoInfer<State>, NoInfer<Out>>;
-  /** Optional catch-all handler for unhandled primitives or non-`kind` module values. */
+  /**
+   * Optional catch-all handler for unhandled primitives or non-`kind` module values.
+   * Without it, such modules are skipped.
+   */
   readonly fallback?: StateHandler<NoInfer<Leaf>, NoInfer<State>, NoInfer<Out>> | undefined;
+  /** Called after the branch's cloned state is installed and `depth` incremented. */
   readonly onBranchEnter?:
     | ((ctx: StateInterpreterContext<NoInfer<State>, NoInfer<Out>>) => void)
     | undefined;
+  /** Called while the branch's state is still active, before the parent state is restored. */
   readonly onBranchExit?:
     | ((ctx: StateInterpreterContext<NoInfer<State>, NoInfer<Out>>) => void)
     | undefined;
+  /** Called after `polygonDepth` is incremented. Polygons do not clone or restore state. */
   readonly onPolygonEnter?:
     | ((ctx: StateInterpreterContext<NoInfer<State>, NoInfer<Out>>) => void)
     | undefined;
+  /** Called before `polygonDepth` is decremented. */
   readonly onPolygonExit?:
     | ((ctx: StateInterpreterContext<NoInfer<State>, NoInfer<Out>>) => void)
     | undefined;
 }
 
+/**
+ * Result of `interpretState`: every emitted item (after any seed `outputs`)
+ * and the `ctx.state` in effect when the walk finished.
+ */
 export interface StateInterpreterResult<State, Out> {
   readonly outputs: Out[];
   readonly state: State;
@@ -389,6 +440,8 @@ export interface StateInterpreterResult<State, Out> {
  * Interpret any L-system `word` with a generic branch-stacked state machine.
  * Entering `branch(...)` automatically pushes a cloned copy of `state` and restores it on exit,
  * making polyphonic music, layout trees, dungeon grammars, and custom renderers effortless.
+ * A `cut` skips the remaining nodes of the axis it appears on (at the root, it ends the walk).
+ * Throws `RangeError` if a handler calls `popState()` with no matching `pushState()` in its branch.
  */
 export function interpretState<Node, State, Out = unknown, Leaf = ExtractLeaf<Node>>(
   word: readonly Node[],

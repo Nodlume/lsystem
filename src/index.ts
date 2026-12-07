@@ -1,3 +1,11 @@
+/**
+ * Public entry point for the L-system package. Re-exports the supported
+ * surface of each source module so consumers import from one path; anything
+ * not listed here stays private to its module.
+ */
+
+// Word building blocks: primitives, branches, polygons, cuts, and the
+// pattern helpers used to match them.
 export {
   BRANCH_KIND,
   CUT_KIND,
@@ -50,6 +58,7 @@ export {
   type Word,
 } from './primitives.js';
 
+// Production definitions: the rule builder and its match/context types.
 export {
   RuleBuilder,
   matchAxisLeft,
@@ -64,6 +73,8 @@ export {
   type StochasticChoice,
 } from './rules.js';
 
+// System definition and rewriting: defineSystem, single steps, multi-step
+// derivation, homomorphisms, decomposition, and pruning.
 export {
   decompose,
   defineSystem,
@@ -89,6 +100,8 @@ export {
   type SystemConfig,
 } from './system.js';
 
+// Generic word inspection: walking, flattening, formatting, metrics, and
+// stateful interpretation not tied to a turtle.
 export {
   countByKind,
   flattenWord,
@@ -106,6 +119,8 @@ export {
   type WordVisitor,
 } from './interpret.js';
 
+// Turtle graphics: the turtle command modules, their interpreter, and SVG
+// rendering of the result.
 export {
   Forward,
   IncColor,
@@ -144,6 +159,7 @@ export {
   type Vec3,
 } from './turtle.js';
 
+// Seedable randomness for stochastic rules.
 export {
   createRandom,
   hashSeed,

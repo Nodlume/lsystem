@@ -1,3 +1,9 @@
+/**
+ * L-system definition and rewriting engine: compiles productions into kind-indexed tables,
+ * performs parallel derivation steps over nested `branch`/`polygon` words, runs
+ * within-generation decomposition and homomorphism passes, and applies `Cut` pruning.
+ * Every word-producing pass is bounded by a `maxNodes` budget that throws `RangeError` when exceeded.
+ */
 import {
   BRANCH_KIND,
   POLYGON_KIND,
@@ -37,19 +43,23 @@ export type AllNodes<T, Seen = never> = [T] extends [never]
         ? T | AllNodes<Exclude<C, T | Seen>, Seen | T>
         : T;
 
+/** Leaf module types reachable from `T`, with `Branch`, `PolygonNode`, and `CutNode` structure removed. */
 export type ExtractLeaf<T> = Exclude<
   AllNodes<T>,
   Branch<unknown> | PolygonNode<unknown> | CutNode
 >;
 
+/** `true` when a `Branch` appears anywhere in `T`, including nested inside containers; otherwise `false`. */
 export type HasBranchIn<T> = [Extract<AllNodes<T>, Branch<unknown>>] extends [never]
   ? false
   : true;
 
+/** `true` when a `PolygonNode` appears anywhere in `T`, including nested inside containers; otherwise `false`. */
 export type HasPolygonIn<T> = [Extract<AllNodes<T>, PolygonNode<unknown>>] extends [never]
   ? false
   : true;
 
+/** `true` when a `CutNode` appears anywhere in `T`, including nested inside containers; otherwise `false`. */
 export type HasCutIn<T> = [Extract<AllNodes<T>, CutNode>] extends [never] ? false : true;
 
 /** Normalize any raw node union into its closed recursive `SystemNode` union. */
@@ -129,9 +139,17 @@ export interface SystemConfig<
   readonly resolution?: ConflictResolution | undefined;
 }
 
+/**
+ * Productions pre-indexed by target module `kind` so matching only scans plausible candidates.
+ * Rule order is significant for `'first'` resolution, so each `byKind` bucket keeps the original
+ * declaration order with wildcard rules merged in.
+ */
 export interface CompiledRuleTable<Params> {
+  /** Flattened productions in declaration order. */
   readonly productions: readonly Production<unknown, Params>[];
+  /** Candidates per `kind`: rules targeting that kind plus all wildcard rules, in declaration order. */
   readonly byKind: ReadonlyMap<string, readonly Production<unknown, Params>[]>;
+  /** Rules without `targetKinds`; used alone for nodes whose kind has no bucket or that have no string `kind`. */
   readonly wildcardRules: readonly Production<unknown, Params>[];
 }
 
@@ -149,6 +167,7 @@ export interface LSystem<Node = unknown, Params = unknown> {
   readonly _decompTable: CompiledRuleTable<Params> | null;
 }
 
+/** Options for `step(...)` and `matchProductions(...)`; `matchProductions` ignores `maxNodes`. */
 export interface StepOptions<Params = unknown> {
   /** Seed for stochastic choices when `random` is not supplied. Default `0`. */
   readonly seed?: number | string | undefined;
@@ -162,6 +181,10 @@ export interface StepOptions<Params = unknown> {
   readonly params?: Params | ((step: number) => Params) | undefined;
 }
 
+/**
+ * Options for `derive(...)` and `derivations(...)`. There is no `step` field: the generation index
+ * is supplied per step, starting at `0`. One random source is shared across all steps.
+ */
 export interface DeriveOptions<Params = unknown> {
   /** Seed for stochastic choices when `random` is not supplied. Default `0`. */
   readonly seed?: number | string | undefined;
@@ -173,6 +196,10 @@ export interface DeriveOptions<Params = unknown> {
   readonly params?: Params | ((step: number) => Params) | undefined;
 }
 
+/**
+ * Options for `homomorphism(...)` and, minus `unmatched`, `decompose(...)`. Unlike `StepOptions`,
+ * `params` is a static value only; it is not called per step.
+ */
 export interface HomomorphismOptions<Params = unknown> {
   /** What to do with leaf modules that match no homomorphism rule. Default `'keep'`. */
   readonly unmatched?: 'keep' | 'drop' | undefined;
@@ -186,11 +213,17 @@ export interface HomomorphismOptions<Params = unknown> {
   readonly ignore?: readonly unknown[] | undefined;
   /** Whitelist of modules visible to left/right contexts in context-sensitive homomorphism rules. */
   readonly consider?: readonly unknown[] | undefined;
+  /** Seed for stochastic choices when `random` is not supplied. Default `0`. */
   readonly seed?: number | string | undefined;
+  /** Custom uniform random source in `[0, 1)`. Overrides `seed`. */
   readonly random?: RandomSource | undefined;
+  /** Maximum total nodes per pass before throwing `RangeError`. Default `5_000_000`. */
   readonly maxNodes?: number | undefined;
+  /** Generation index passed to `RuleContext.step`. Default `0`. */
   readonly step?: number | undefined;
+  /** Environment parameters passed to `RuleContext.params`. */
   readonly params?: Params | undefined;
+  /** Rule conflict resolution strategy. Default `'specificity'`. */
   readonly resolution?: ConflictResolution | undefined;
 }
 

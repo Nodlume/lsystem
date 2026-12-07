@@ -1,3 +1,8 @@
+/**
+ * Text notation for L-system words: tokenizing `F(2*x,1)+[A]{B}%`-style strings,
+ * nesting them into branch/polygon/cut structure, compiling successor words with
+ * expression parameters, and formatting words back to text.
+ */
 import { Cut, branch, isBranch, isCut, isPolygon, polygon, type Branch, type CutNode, type PolygonNode } from '../primitives.js';
 import { compileExpr, type CompiledExpr, type Env } from './expr.js';
 
@@ -147,7 +152,10 @@ export function textModule(kind: string, ...params: number[]): TextModule {
   return { kind, params };
 }
 
-/** True for a non-structural node whose `params` is a number array (any `{ kind, params }` shape counts). */
+/**
+ * True for a non-structural node with a string `kind` and an array `params`
+ * (any `{ kind, params }` shape counts; array elements are not checked to be numbers).
+ */
 export function isTextModule(node: unknown): node is TextModule {
   if (typeof node !== 'object' || node === null) return false;
   const n = node as { kind?: unknown; params?: unknown };
@@ -167,7 +175,8 @@ function fmt(n: number): string {
 
 /**
  * Render a text word back to text, e.g. `F(10)+[A(1,2.5)]`.
- * Nodes that are not text modules are written as their `kind` with no parameters.
+ * Non-integer parameters are rounded to 6 significant digits. Other objects with a
+ * string `kind` are written as that `kind` with no parameters; anything else is skipped.
  */
 export function formatTextWord(word: readonly unknown[]): string {
   let s = '';
